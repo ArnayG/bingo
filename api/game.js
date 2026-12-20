@@ -21,7 +21,7 @@ export default async function handler(req,res){
     if(req.method==='GET'){
       const [row]=await sql`SELECT game,count,revision FROM bingo_rooms WHERE code=${code} AND expires>now()`
       if(!row)return fail(res,missing,404)
-      res.setHeader('Vercel-CDN-Cache-Control','public, s-maxage=1')
+      res.setHeader('Vercel-CDN-Cache-Control','public, s-maxage=2')
       return res.json(state(row))
     }
     if(req.method!=='POST'||Number(req.headers['content-length'])>1024)return fail(res,'Invalid request.')
