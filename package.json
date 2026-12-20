@@ -10,8 +10,9 @@
   },
   "scripts": {
     "test": "node --test",
-    "start": "wrangler dev",
-    "build": "esbuild lib/main.js --bundle --minify --outfile=docs/app.js"
+    "start": "vercel dev",
+    "build": "esbuild lib/main.js --bundle --minify --outfile=docs/app.js",
+    "setup": "node --env-file=.env.production.local scripts/setup.js"
   },
   "keywords": [],
   "author": "",
@@ -21,7 +22,9 @@
     "@fontsource-variable/nunito": "^5.3.1",
     "@fontsource/lilita-one": "^5.3.1",
     "esbuild": "^0.28.2",
-    "qrcode": "^1.5.4",
-    "wrangler": "^4.176.0"
+    "qrcode": "^1.5.4"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "^1.2.2"
   }
 }

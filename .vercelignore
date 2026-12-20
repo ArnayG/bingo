@@ -1,0 +1,6 @@
+.local/
+.env*
+.wrangler/
+.dev.vars*
+test/
+node_modules/

@@ -1,7 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {range,win,makeCard,lines,draw,winners} from '../lib/rules.js'
-import {Miniflare,convertV4MiniflareOptions} from 'miniflare'
+import handler from '../api/game.js'
+import {neon} from '@neondatabase/serverless'
+import {createHash} from 'node:crypto'
 test('75 unique calls, 12 winning lines and a free center',()=>{
   const calls=[]
   for(let i=0;i<75;i++)calls.push(draw(calls))
@@ -14,16 +16,27 @@ test('75 unique calls, 12 winning lines and a free center',()=>{
     assert.deepEqual(win(c,new Set(nums)),line)
   }
 })
-test('local room handles 500 players, ties, host controls and a new round',async t=>{
-  const mf=new Miniflare(await convertV4MiniflareOptions({workers:[{name:'game',modules:[{type:'ESModule',path:'api/game.js'},{type:'ESModule',path:'lib/rules.js'}],modulesRoot:'.',compatibilityDate:'2026-10-01',durableObjects:{ROOM:{className:'Room',useSQLite:true}}}]}))
-  t.after(()=>mf.dispose())
-  const url='http://localhost/123456'
+test('500 cards and ties through all calls',()=>{
+  const players=range(500).map(id=>({id,card:makeCard()}))
+  const calls=range(75).map(i=>i+1)
+  assert.equal(new Set(players.map(p=>p.card.join())).size,500)
+  assert.equal(winners(players,calls).length,500)
+  assert.deepEqual(winners(players,[]),[])
+  const tied=[players[0],{...players[0],id:1}]
+  assert.deepEqual(winners(tied,players[0].card.slice(0,5)),[0,1])
+})
+test('Neon room handles 500 players, ties, host controls and a new round',{skip:!process.env.BINGO_TEST_DB},async t=>{
+  const room=String(Math.floor(100000+Math.random()*900000))
   const host=crypto.randomUUID()
+  const sql=neon(process.env.DATABASE_URL)
+  const hash=createHash('sha256').update(host).digest('hex')
+  t.after(async()=>{await sql`DELETE FROM bingo_rooms WHERE code=${room} AND host=${hash}`})
   const post=async(op,key=host,extra={},status=200)=>{
-    const res=await mf.dispatchFetch(url,{method:'POST',body:JSON.stringify({op,key,...extra})})
-    const data=await res.json()
-    assert.equal(res.status,status,data.error)
-    return data
+    const req={method:'POST',headers:{},query:{room},body:{op,key,...extra}}
+    const res={setHeader(){},code:200,status(n){this.code=n;return this},json(data){this.data=data}}
+    await handler(req,res)
+    assert.equal(res.code,status,res.data.error)
+    return res.data
   }
   await post('create')
   const keys=range(500).map(()=>crypto.randomUUID())
